@@ -8,11 +8,13 @@ from agent.agent import AgentAnswer, AgentRun, SqlAttempt
 from agent.models import SqlResult
 from evals.questions import Question
 from evals.run import (
+    DEFAULT_ENGINE,
     ENGINES,
     SUMMARY_PATH,
     Summary,
     cost_eur,
     evaluate_one,
+    main,
     percentile,
     run_all,
     summarise,
@@ -95,6 +97,27 @@ def test_an_exception_in_the_agent_is_a_wrong_answer_not_a_crash():
     assert not result.correct
     assert "ConnectionError" in result.error
     assert result.first_query_ok is None
+
+
+def test_only_names_unknown_ids_and_runs_the_known_ones(monkeypatch, capsys):
+    monkeypatch.setattr("sys.argv", ["evals.run", "--model", MODEL, "--only", "L01", "R3", "X7"])
+    monkeypatch.setattr("evals.run.load_questions", lambda _: QUESTIONS)
+    monkeypatch.setattr("evals.run.describe_schema", lambda: None)
+    monkeypatch.setitem(ENGINES, DEFAULT_ENGINE, (fake_ask, lambda *_: None))
+
+    main()
+
+    output = capsys.readouterr()
+    assert "R3" in output.err and "X7" in output.err
+    assert "L01" in output.out and "L02" not in output.out
+
+
+def test_only_exits_with_the_unknown_ids_when_nothing_matches(monkeypatch):
+    monkeypatch.setattr("sys.argv", ["evals.run", "--model", MODEL, "--only", "R3"])
+    monkeypatch.setattr("evals.run.load_questions", lambda _: QUESTIONS)
+
+    with pytest.raises(SystemExit, match="R3"):
+        main()
 
 
 def test_the_summary_adds_up():

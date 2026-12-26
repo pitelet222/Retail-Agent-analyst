@@ -358,9 +358,14 @@ def main() -> None:
         sys.exit(str(error))
     questions = load_questions(QUESTION_SETS[args.set_name])
     if args.only:
-        questions = [q for q in questions if q.id in args.only]
-        if not questions:
-            sys.exit("No question has any of those ids.")
+        requested = set(args.only)
+        questions = [q for q in questions if q.id in requested]
+        missing = sorted(requested - {q.id for q in questions})
+        if missing:
+            message = f"No match for {', '.join(missing)} in the {args.set_name} question set."
+            if not questions:
+                sys.exit(message)
+            print(f"{message} Running only the matching ids.", file=sys.stderr)
 
     # Loading the model client takes several seconds once per process. Without this the
     # first question carried that time and looked like a slow answer.
